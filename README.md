@@ -188,3 +188,7 @@ dev-island/
 ## 🙏 Credits
 
 Lyrics by [LRCLIB](https://lrclib.net), weather by [Open-Meteo](https://open-meteo.com), logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). Product names and logos belong to their owners. This project isn't affiliated with Anthropic, OpenAI, Google or GitHub.
+
+## 📄 License
+
+[MIT](LICENSE). Product names and logos are not covered.
