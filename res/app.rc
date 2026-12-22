@@ -1,0 +1,14 @@
+#include <windows.h>
+101 RCDATA "claude.png"
+102 RCDATA "codex.png"
+103 RCDATA "antigravity.png"
+104 RCDATA "github.png"
+1 ICON "app.ico"
+1 VERSIONINFO
+FILEVERSION 0,3,0,0
+BEGIN
+  BLOCK "StringFileInfo" BEGIN BLOCK "041F04B0" BEGIN
+    VALUE "FileDescription", "Dev Island" VALUE "ProductName", "Dev Island" VALUE "FileVersion", "0.3.0"
+  END END
+  BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x41F, 1200 END
+END
