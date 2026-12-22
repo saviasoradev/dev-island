@@ -2,6 +2,7 @@
 #include "../src/media.h"
 #include "../src/extra.h"
 #include "../src/lang.h"
+#include "../src/hover.h"
 #include <cstdio>
 #include <time.h>
 static int bad = 0, n = 0;
@@ -62,5 +63,10 @@ int wmain(int c, wchar_t** v) {
   GitHub gh; CHECK(parseGitHub(js(R"({"data":{"viewer":{"login":"x","contributionsCollection":{"contributionCalendar":{"totalContributions":3,"weeks":[{"contributionDays":[{"contributionCount":1},{"contributionCount":2}]}]}},"pullRequests":{"totalCount":1,"nodes":[{"title":"t","number":5,"url":"u","repository":{"nameWithOwner":"a/b"}}]}},"rev":{"issueCount":0,"nodes":[]},"iss":{"issueCount":0,"nodes":[]}}})"), gh) && gh.days.size() == 2 && gh.v.size() == 1 && gh.v[0].number == 5); GitHub gb; CHECK(!parseGitHub(js(R"({"message":"Bad credentials"})"), gb));
   { FileState fs; Recs rr; claudeLine(js(std::string("{\"type\":\"assistant\",\"timestamp\":\"") + ts + R"(","message":{"id":"m","content":[{"type":"tool_use","name":"Bash","input":{"command":"a\nb"}}],"usage":{"input_tokens":1}}})"), fs, rr); CHECK(fs.detail == "a b"); }
   CHECK(Ts("Editing a.ts") == L"Editing a.ts" && !wcscmp(T(L"Settings"), L"Settings")); english = false; CHECK(!wcscmp(T(L"Settings"), L"Ayarlar") && !wcscmp(T(L"Clear"), L"Temizle") && !wcscmp(T(L"%.0f%%"), L"%%%.0f")); CHECK(Ts("Editing a.ts") == L"a.ts d\u00FCzenliyor" && Ts("5 hours") == L"5 saat" && Ts("Week \xC2\xB7 Opus") == L"Hafta \u00B7 Opus" && Ts("23%") == L"%23" && Ts("cargo test") == L"cargo test"); CHECK(Tf(L"%s ago", L"5") == L"5 \u00F6nce"); english = true;
+  { Hover h; CHECK(!h.step(0, true, false, false, true, 5, 5) && h.faded(false) && !h.grab); CHECK(!h.step(290, true, false, false, false, 6, 5)); CHECK(h.step(300, true, false, false, false, 6, 5)); } // rests, opens
+  { Hover h; h.step(0, true, false, false, false, 5, 5); CHECK(!h.step(200, true, false, false, false, 50, 5) && !h.step(490, true, false, false, false, 50, 5) && h.step(500, true, false, false, false, 50, 5)); } // moving restarts the wait
+  { Hover h; h.step(0, true, false, false, false, 5, 5); CHECK(!h.step(100, true, false, false, true, 5, 5) && !h.grab && !h.step(5000, true, false, false, false, 5, 5)); h.step(5100, false, false, false, false, 0, 90); h.step(5200, true, false, false, false, 5, 5); CHECK(!h.step(5490, true, false, false, false, 5, 5) && h.step(5500, true, false, false, false, 5, 5)); } // a click means the thing behind it
+  { Hover h; h.step(0, true, false, true, false, 5, 5); CHECK(!h.grab && !h.faded(false)); CHECK(!h.step(200, true, false, true, false, 9, 5) && h.grab); CHECK(!h.step(900, true, false, false, false, 9, 5) && !h.grab); } // dragging a file in
+  { Hover h; h.step(0, true, true, false, false, 5, 5); CHECK(h.grab && !h.faded(true)); CHECK(!h.step(2000, true, false, false, false, 5, 5) && !h.grab); } // closed under the mouse
   printf("%d checks, %d failures\n", n, bad); return bad;
 }

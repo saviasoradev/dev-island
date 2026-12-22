@@ -11,7 +11,7 @@ using Microsoft::WRL::ComPtr;
 struct Col { float r, g, b, a = 1; };
 enum Al { LEFT, CENTER, RIGHT };
 class Gfx {
-  ComPtr<ID3D11Device> dev; ComPtr<ID3D11DeviceContext> dc; ComPtr<IDXGISwapChain1> sc; ComPtr<IDCompositionDevice> dcomp; ComPtr<IDCompositionTarget> target; ComPtr<IDCompositionVisual> visual;
+  ComPtr<ID3D11Device> dev; ComPtr<ID3D11DeviceContext> dc; ComPtr<IDXGISwapChain1> sc; ComPtr<IDCompositionDevice> dcomp; ComPtr<IDCompositionTarget> target; ComPtr<IDCompositionVisual> visual; ComPtr<IDCompositionEffectGroup> fx; float alpha = 1;
   ComPtr<ID3D11VertexShader> vs; ComPtr<ID3D11PixelShader> glass, blur; ComPtr<ID3D11Buffer> cb; ComPtr<ID3D11SamplerState> smp; ComPtr<ID3D11RenderTargetView> rtv, bRtv[2]; ComPtr<ID3D11BlendState> blend;
   ComPtr<ID3D11Texture2D> bg, bTex[2]; ComPtr<ID3D11ShaderResourceView> bgS, bS[2]; ComPtr<IDXGIOutputDuplication> dup; ComPtr<IDXGIOutput> out;
   ComPtr<IWICImagingFactory> wic; ComPtr<ID2D1Factory1> d2f; ComPtr<ID2D1Bitmap1> back, logos[4], art; std::map<int, ComPtr<IDWriteTextFormat>> fmts; ComPtr<ID2D1StrokeStyle> roundCap;
@@ -25,7 +25,7 @@ public:
   bool capture(POINT origin, const D2D1_RECT_F& island, bool force, bool busy = false); // true if something changed under the island
   void dropCapture() { dup.Reset(); hasBg = false; }
   bool loadBg(const wchar_t* png); bool save(const wchar_t* png);
-  void begin(const D2D1_RECT_F& r, float radius, float tint, float blurMix); bool end(bool vsync);
+  void begin(const D2D1_RECT_F& r, float radius, float tint, float blurMix); bool end(bool vsync); void opacity(float a) { if (fx && a != alpha) { alpha = a; fx->SetOpacity(a); dcomp->Commit(); } }
   IDWriteTextFormat* font(float size, int weight, int family = 0);
   ComPtr<IDWriteTextLayout> layout(const std::wstring&, float w, float size, int weight, int family = 0, bool wrap = false);
   float text(const std::wstring&, float x, float y, float w, float size, int weight, Col, Al = LEFT, int family = 0);

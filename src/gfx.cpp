@@ -16,7 +16,7 @@ bool Gfx::init(HWND h, int w, int hh, float s, RECT m) {
   ComPtr<IDXGIDevice1> xd; dev.As(&xd); xd->SetMaximumFrameLatency(1); if (!use) { ComPtr<IDXGIAdapter> a; xd->GetAdapter(&a); ComPtr<IDXGIFactory2> f2; a->GetParent(IID_PPV_ARGS(&f2)); f = f2; }
   DXGI_SWAP_CHAIN_DESC1 d = {}; d.Width = w; d.Height = hh; d.Format = DXGI_FORMAT_B8G8R8A8_UNORM; d.SampleDesc.Count = 1; d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.BufferCount = 2; d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL; d.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
   ComPtr<IDXGIDevice> xg; dev.As(&xg); OK(f->CreateSwapChainForComposition(dev.Get(), &d, 0, &sc));
-  OK(DCompositionCreateDevice(xg.Get(), IID_PPV_ARGS(&dcomp))); OK(dcomp->CreateTargetForHwnd(h, TRUE, &target)); OK(dcomp->CreateVisual(&visual)); visual->SetContent(sc.Get()); target->SetRoot(visual.Get()); dcomp->Commit();
+  OK(DCompositionCreateDevice(xg.Get(), IID_PPV_ARGS(&dcomp))); OK(dcomp->CreateTargetForHwnd(h, TRUE, &target)); OK(dcomp->CreateVisual(&visual)); visual->SetContent(sc.Get()); OK(dcomp->CreateEffectGroup(&fx)); fx->SetOpacity(1.f); visual->SetEffect(fx.Get()); target->SetRoot(visual.Get()); dcomp->Commit();
   ComPtr<ID3D11Texture2D> bb; OK(sc->GetBuffer(0, IID_PPV_ARGS(&bb))); OK(dev->CreateRenderTargetView(bb.Get(), 0, &rtv));
   D2D1_FACTORY_OPTIONS fo = {}; OK(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &fo, (void**)d2f.GetAddressOf()));
   ComPtr<ID2D1Device> dd; OK(d2f->CreateDevice(xg.Get(), &dd)); dd->SetMaximumTextureMemory(8 << 20); OK(dd->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &d2));

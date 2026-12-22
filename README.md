@@ -28,6 +28,7 @@ AI usage limits, running sessions, synced lyrics and a quick chat, one hover awa
 - **📊 Know your limits:** 5-hour and weekly usage for Claude, Codex and Antigravity, with reset times ([`src/agents.cpp`](./src/agents.cpp)).
 - **🔔 Stop checking terminals:** The island tells you when a session finishes or needs your approval ([`src/data.cpp`](./src/data.cpp)).
 - **🫥 Out of the way:** Not in the taskbar, and hidden while a fullscreen app is open.
+- **🖱️ Click through:** While it's closed, the island fades under the mouse and clicks reach whatever is behind it, like browser tabs ([`src/hover.h`](./src/hover.h)).
 - **🪶 Small:** One native exe with no browser engine. It used about 50 MB of private memory on the development PC.
 - **🧊 Liquid glass:** A shader bends and blurs what's behind the island ([`src/glass.hlsl`](./src/glass.hlsl)).
 
@@ -121,7 +122,7 @@ cd dev-island
 
 </details>
 
-Move the mouse over the island to open it, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. If another app already uses that shortcut, the island tries <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, then <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd>.
+Rest the mouse on the island for a moment to open it, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. If another app already uses that shortcut, the island tries <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, then <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd>.
 
 The interface is in English. Switch to Turkish under **Settings > Language**.
 
@@ -158,6 +159,7 @@ dev-island/
 ├── src/
 │   ├── main.cpp        # Window, input and main loop
 │   ├── views.inl       # Every view in the open island
+│   ├── hover.h         # When the closed island opens
 │   ├── gfx.cpp         # Direct3D and Direct2D rendering
 │   ├── glass.hlsl      # Liquid glass shader
 │   ├── data.cpp        # Session logs and token counts

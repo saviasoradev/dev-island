@@ -4,6 +4,7 @@
 #include "media.h"
 #include "extra.h"
 #include "lang.h"
+#include "hover.h"
 #include <ole2.h>
 #include <dwmapi.h>
 #include <windowsx.h>
@@ -32,7 +33,7 @@ struct Notice { int prov, state; wstring name; i64 at; };
 
 static Gfx g; static HWND hw; static POINT org; static wstring dir, askDir, ini; static bool shotMode = false, demo = false; static bool still() { return shotMode && !demo; }
 static std::mutex mx; static Snapshot shared_; static i64 scrWait = 3500; static Snapshot S; static Limits lim[NPROV]; static bool fetching[NPROV];
-static Spring iw, ih, navX, navW, op; static bool open_ = false, inside = false, pinned = false, dirty = true, pressed = false, hiddenFs = false; static i64 hoverAt = 0;
+static Hover hover_; static Spring iw, ih, navX, navW, op, fade; static bool open_ = false, inside = false, pinned = false, dirty = true, pressed = false, hiddenFs = false; static i64 hoverAt = 0;
 static int tab = T_AI, prov = CLAUDE; static bool asking = false; static const char* MODELS[] = { "haiku", "sonnet", "opus" }; static int model = 0;
 static vector<Hit> hits; static int hovId = 0, hovArg = 0; static vector<Msg> msgs; static float scroll = 0, listScroll = 0, maxScroll = 0, maxList = 0; static bool stick = true;
 static Chat chat; static i64 chatAt = 0; static wstring in; static int caret = 0, sel = 0; static i64 caretT = 0; static ComPtr<IDWriteTextLayout> inL; static D2D1_POINT_2F inP;
@@ -403,7 +404,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
   if (shot) { for (int i = 0; i < 2; i++) lim[i] = fetchLimits(i, askDir); WaitForSingleObject(once, 40000); shots(argv[2], argv[3]); SetEvent(stop); scan.join(); return 0; }
   applyVisible(); bindHotkey(true); storeFile = dir + L"\\state.json"; loadStore(); { PWSTR q; if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, 0, 0, &q))) { downDir = q; CoTaskMemFree(q); } } AddClipboardFormatListener(hw); RegisterDragDrop(hw, &dropT);
   { HWND t = hw; media.post = [t](MediaMsg* e) { if (!PostMessageW(t, WM_MEDIA, 0, (LPARAM)e)) delete e; }; if (optMusic) media.start(); }
-  iw.t = 290; ih.t = 36; iw.snap(); ih.snap(); if (!optVisible) g.capture(org, R(0, 0, WW * sc, WH * sc), true); draw(false); ShowWindow(hw, SW_SHOWNOACTIVATE); refresh(-1, 0);
+  fade.t = 1; fade.snap(); iw.t = 290; ih.t = 36; iw.snap(); ih.snap(); if (!optVisible) g.capture(org, R(0, 0, WW * sc, WH * sc), true); draw(false); ShowWindow(hw, SW_SHOWNOACTIVATE); refresh(-1, 0);
   LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq); QueryPerformanceCounter(&t0); i64 lastSys = 0, lastFs = 0, lastLim = nowMs(), lastSec = 0, lastCap = 0, lastStat = nowMs(), lastPulse = 0, fsSeen = 0; bool moving = false; int code = -1, frames = 0; bool stat = argc > 1 && !wcscmp(argv[1], L"--stats"); MSG m;
   while (code < 0) {
     while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) { code = (int)m.wParam; break; } TranslateMessage(&m); DispatchMessageW(&m); } if (code >= 0) break; i64 now = nowMs();
@@ -413,14 +414,16 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (store.hydro && !hiddenFs && now >= hydroNext) { hydroNext = now + store.every * 60000LL; if (!open_) { note = T(L"Time to drink water"); noteProv = -1; noteState = -2; noteEnd = now + 8000; dirty = true; } } if (!hiddenFs && open_ && tab == T_FIND && !in.empty() && !scrBusy && now - scrAt > scrWait) scan_(); if (openedAt && !moving && now - openedAt > 350) { openedAt = 0; if (open_) { enterTab(); refresh(-1, 240000); } } /* heavy work after the opening animation */ updateOverlay();
     if (hiddenFs) { MsgWaitForMultipleObjectsEx(0, 0, 250, QS_ALLINPUT, MWMO_INPUTAVAILABLE); continue; }
     POINT c; GetCursorPos(&c); float x = (c.x - org.x) / sc, y = (c.y - org.y) / sc, mg = open_ ? 6.f : 0.f; bool in_ = fabsf(x - CX) <= iw.x / 2 + mg && y >= 0 && y <= TOP + ih.x + mg;
-    if (in_ != inside) { inside = in_; hoverAt = now; LONG_PTR ex = GetWindowLongPtrW(hw, GWL_EXSTYLE); SetWindowLongPtrW(hw, GWL_EXSTYLE, in_ ? ex & ~WS_EX_TRANSPARENT : ex | WS_EX_TRANSPARENT); if (!in_ && hovId) { hovId = 0; dirty = true; } }
-    if (inside && !open_ && now - hoverAt > 90) setOpen(true); if (!inside && open_ && now - hoverAt > 420 && !pinned && !chat.busy && !dragging && barDrag < 0 && shelfPress < 0 && !(typing() && GetFocus() == hw)) setOpen(false);
+    if (in_ != inside) { inside = in_; hoverAt = now; } bool down = false, clicked = false; for (int k : { VK_LBUTTON, VK_RBUTTON, VK_MBUTTON }) { SHORT s = GetAsyncKeyState(k); down |= s < 0; clicked |= s & 1; }
+    if (hover_.step(now, in_, open_, down, clicked, c.x, c.y)) { setOpen(true); hover_.step(now, in_, true, down, false, c.x, c.y); } fade.t = hover_.faded(open_) ? .15f : 1;
+    { static bool grab = false; if (hover_.grab != grab) { grab = hover_.grab; LONG_PTR ex = GetWindowLongPtrW(hw, GWL_EXSTYLE); SetWindowLongPtrW(hw, GWL_EXSTYLE, grab ? ex & ~WS_EX_TRANSPARENT : ex | WS_EX_TRANSPARENT); if (!grab && hovId) { hovId = 0; dirty = true; } } }
+    if (!inside && open_ && now - hoverAt > 420 && !pinned && !chat.busy && !dragging && barDrag < 0 && shelfPress < 0 && !(typing() && GetFocus() == hw)) setOpen(false);
     if (!optVisible && now - lastCap >= (moving ? 12 : open_ ? 30 : 48)) { lastCap = now; if (g.capture(org, R((CX - iw.x / 2 - 30) * sc, 0, (iw.x + 60) * sc, (TOP + ih.x + 40) * sc), false, moving)) dirty = true; }
     if (open_ && now / 1000 != lastSec) { lastSec = now / 1000; dirty = true; } if (open_ && now - lastPulse > 33) { bool r = false; if (tab == T_AI && !asking) for (auto& s : S.sessions) r |= s.state == RUNNING; if (r || (typing() && GetFocus() == hw && now / 530 != lastPulse / 530)) dirty = true; lastPulse = now; }
     { static bool on = false; static i64 lastBar = 0; bool m = musicOn(); if (m != on) { on = m; dirty = true; } if (hasTr && tr.playing) { tickMusic(now); if (!open_ && now - lastBar >= 33) { lastBar = now; dirty = true; } } }
     QueryPerformanceCounter(&t1); float dt = std::min(.05f, (float)(t1.QuadPart - t0.QuadPart) / fq.QuadPart); t0 = t1; if (!moving) dt = std::min(dt, .008f);
-    moving = false; moving |= iw.step(dt, 260, 25); moving |= ih.step(dt, 260, 25); moving |= op.step(dt, 240, 31); moving |= navX.step(dt, 380, 29); moving |= navW.step(dt, 380, 29); moving |= lineA.step(dt, 190, 27); moving |= lyY.step(dt, 120, 21);
-    if (dirty || moving) { dirty = false; draw(true); frames++; if (fabsf(iw.t - iw.x) > .05f || fabsf(ih.t - ih.x) > .05f || fabsf(op.t - op.x) > .001f || fabsf(navX.t - navX.x) > .05f || fabsf(navW.t - navW.x) > .05f || fabsf(lineA.t - lineA.x) > .05f || fabsf(lyY.t - lyY.x) > .05f) { moving = true; continue; } }
+    moving = false; moving |= iw.step(dt, 260, 25); moving |= ih.step(dt, 260, 25); moving |= op.step(dt, 240, 31); moving |= navX.step(dt, 380, 29); moving |= navW.step(dt, 380, 29); moving |= lineA.step(dt, 190, 27); moving |= lyY.step(dt, 120, 21); if (fade.step(dt, 380, 39)) moving = true; g.opacity(std::max(0.f, std::min(1.f, fade.x)));
+    if (dirty || moving) { dirty = false; draw(true); frames++; if (fabsf(iw.t - iw.x) > .05f || fabsf(ih.t - ih.x) > .05f || fabsf(op.t - op.x) > .001f || fabsf(navX.t - navX.x) > .05f || fabsf(navW.t - navW.x) > .05f || fabsf(lineA.t - lineA.x) > .05f || fabsf(lyY.t - lyY.x) > .05f || fabsf(fade.t - fade.x) > .01f) { moving = true; continue; } }
     if (stat && now - lastStat > 5000) { FILE* f; if (!_wfopen_s(&f, (dir + L"\\stats.txt").c_str(), L"a")) { fprintf(f, "frames/5s=%d captures=%d open=%d inside=%d\n", frames, g.captured, open_, inside); fclose(f); } g.save((dir + L"\\stats.png").c_str()); frames = g.captured = 0; lastStat = now; }
     MsgWaitForMultipleObjectsEx(0, 0, open_ || (hasTr && tr.playing && optMusic) ? 30 : 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
   }
